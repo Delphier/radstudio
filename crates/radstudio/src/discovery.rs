@@ -116,6 +116,8 @@ pub enum CommandLineTool {
     BCC64X,
     /// Resource compiler
     BRCC32,
+    /// Delphi language server
+    DelphiLSP,
 }
 
 impl CommandLineTool {
@@ -435,6 +437,10 @@ impl ProductInfo {
     pub fn supports_clang32(&self) -> bool {
         CommandLineTool::BCC32C.which(self, &None).is_some()
             || CommandLineTool::BCC32X.which(self, &None).is_some()
+    }
+
+    pub fn supports_delphilsp(&self) -> bool {
+        CommandLineTool::DelphiLSP.which(self, &None).is_some()
     }
 
     pub fn bin_dir(&self, arch: &Architecture) -> PathBuf {
