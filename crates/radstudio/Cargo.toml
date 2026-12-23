@@ -4,7 +4,6 @@ version = "1.1.0"
 edition.workspace = true
 description = "A utility library for the Embarcadero RAD Studio IDE"
 repository = "https://github.com/Delphier/radstudio"
-homepage = "https://github.com/Delphier/radstudio"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 
