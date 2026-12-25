@@ -139,6 +139,12 @@ fn main() -> anyhow::Result<()> {
             print!("{output}");
         }
         Some(Cmd::Info) => info::print(app.name, app.global.json)?,
+        Some(Cmd::Which { command_line_tool }) => match command_line_tool
+            .which(app.installation().product_info(), &app.global.architecture)
+        {
+            Some(p) => println!("{}", p.display()),
+            None => eprintln!("{} not found", command_line_tool.file_name()),
+        },
         Some(Cmd::Self_ { subcmd }) => self_::execute(subcmd)?,
         None => info::print(Some(app.installation()), app.global.json)?,
     };
@@ -262,6 +268,13 @@ enum Cmd {
 
     /// Print installed RAD Studio product information
     Info,
+
+    /// Print the full path of a command-line tool
+    Which {
+        /// Specify the command-line tool name
+        #[arg(ignore_case = true)]
+        command_line_tool: CommandLineTool,
+    },
 
     /// Manage this tool itself
     Self_ {

@@ -88,7 +88,10 @@ pub type Architectures = BTreeSet<Architecture>;
 // Delphi toolchains: https://docwiki.embarcadero.com/RADStudio/en/Delphi_Toolchains
 // C++Builder toolchains: https://docwiki.embarcadero.com/RADStudio/en/C++_Toolchains
 // Command-Line Utilities Index: https://docwiki.embarcadero.com/RADStudio/en/Command-Line_Utilities_Index
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, strum::EnumIter, strum::Display)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, strum::EnumIter, strum::Display, clap::ValueEnum,
+)]
+#[value(rename_all = "verbatim")]
 pub enum CommandLineTool {
     /// RAD Studio Delphi compiler for 32-bit Windows
     DCC32,
@@ -129,7 +132,11 @@ impl CommandLineTool {
         product_info.bin_dir(arch).join(self.file_name())
     }
 
-    fn which(&self, product_info: &ProductInfo, arch: &Option<Architecture>) -> Option<PathBuf> {
+    pub fn which(
+        &self,
+        product_info: &ProductInfo,
+        arch: &Option<Architecture>,
+    ) -> Option<PathBuf> {
         match arch {
             Some(Architecture::X86) => &[Architecture::X86, Architecture::X64],
             Some(Architecture::X64) => &[Architecture::X64, Architecture::X86],
