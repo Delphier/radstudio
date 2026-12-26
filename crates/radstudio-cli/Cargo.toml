@@ -1,6 +1,6 @@
 [package]
 name = "radstudio-cli"
-version = "1.2.0"
+version = "1.2.1"
 edition.workspace = true
 repository.workspace = true
 description = "Command-line tool for Embarcadero RAD Studio IDE"
