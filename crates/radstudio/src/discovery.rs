@@ -621,7 +621,8 @@ impl Installations {
         }
 
         self.items.iter().find(|i| {
-            i.product_info.product_name().eq_ignore_ascii_case(name)
+            i.product_info().version() == name
+                || i.product_info.product_name().eq_ignore_ascii_case(name)
                 || i.product_info().name().eq_ignore_ascii_case(name)
                 || i.product_info().code_name().eq_ignore_ascii_case(name)
                 || i.product_info().full_name().eq_ignore_ascii_case(name)
