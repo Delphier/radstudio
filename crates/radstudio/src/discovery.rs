@@ -616,6 +616,10 @@ impl Installations {
     }
 
     pub fn find_by_name(&self, name: &str) -> Option<&Installation> {
+        if name.is_empty() {
+            return self.latest();
+        }
+
         self.items.iter().find(|i| {
             i.product_info.product_name().eq_ignore_ascii_case(name)
                 || i.product_info().name().eq_ignore_ascii_case(name)
