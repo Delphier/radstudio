@@ -48,6 +48,12 @@ pub struct Options {
     /// Specify project file
     pub file: PathBuf,
 
+    /// Compile the project using an incremental build (Make) rather than a full rebuild.
+    ///
+    /// Only files changed since the last build, and files that depend on them, are compiled.
+    #[arg(long)]
+    pub make: bool,
+
     /// Specify the configuration name (e.g., Debug or Release).
     ///
     /// If omitted, the default configuration defined in the project file is used.
@@ -155,7 +161,7 @@ impl Execute for MsBuild {
     fn execute(&self, platform: &Option<Platform>, options: &Options) -> crate::Result<ExitStatus> {
         let mut args = vec![
             format!("\"{}\"", options.file.display()),
-            "/t:Build".to_string(),
+            format!("/t:{}", if options.make { "Make" } else { "Build" }),
         ];
         if let Some(config) = &options.config {
             args.push(format!("/p:{CONFIG}={config}"));

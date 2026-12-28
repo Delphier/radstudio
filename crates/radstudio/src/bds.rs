@@ -17,11 +17,16 @@ impl Bds {
         Self { path }
     }
 
-    pub fn build(&self, file: impl AsRef<Path>, no_splash: bool) -> crate::Result<ExitStatus> {
+    pub fn build(
+        &self,
+        file: impl AsRef<Path>,
+        make: bool,
+        no_splash: bool,
+    ) -> crate::Result<ExitStatus> {
         let output = NamedTempFile::new()?.into_temp_path();
         let mut cmd = Command::new(&self.path);
         cmd.arg(file.as_ref())
-            .arg("-b")
+            .arg(if make { "-m" } else { "-b" })
             .raw_arg(format!(r#"-o"{}""#, output.display()));
         if no_splash {
             cmd.arg("-ns");
@@ -62,6 +67,6 @@ impl crate::msbuild::Execute for Bds {
             Some(temps) => &temps[0],
             None => &options.file,
         };
-        self.build(input, options.no_logo)
+        self.build(input, options.make, options.no_logo)
     }
 }

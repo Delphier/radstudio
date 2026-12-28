@@ -449,7 +449,8 @@ impl App {
             Some(t) => &t.0,
             None => &options.file,
         };
-        self.bds()?.build(input, self.global.no_splash)?;
+        self.bds()?
+            .build(input, options.make, self.global.no_splash)?;
         Ok(())
     }
 }

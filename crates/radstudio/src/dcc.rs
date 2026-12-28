@@ -73,6 +73,11 @@ pub struct Options {
     #[arg(short, long)]
     build: bool,
 
+    /// Make modified units
+    #[dcc(name = "-M")]
+    #[arg(short, long)]
+    pub make: bool,
+
     /// Quiet compile
     #[dcc(name = "-Q")]
     #[arg(short, long)]
