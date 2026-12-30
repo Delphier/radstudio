@@ -1,7 +1,6 @@
 use crate::Platform;
 use std::{
-    fs::File,
-    io::{BufRead, BufReader},
+    fmt::Write,
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, ExitStatus},
@@ -22,7 +21,7 @@ impl Bds {
         file: impl AsRef<Path>,
         make: bool,
         no_splash: bool,
-    ) -> crate::Result<ExitStatus> {
+    ) -> crate::Result<(ExitStatus, String)> {
         let output = NamedTempFile::new()?.into_temp_path();
         let mut cmd = Command::new(&self.path);
         cmd.arg(file.as_ref())
@@ -35,32 +34,35 @@ impl Bds {
         println!("Starting bds.exe and building...");
         let status = cmd.status()?;
 
-        let mut indent = false;
-        let reader = BufReader::new(File::open(output)?);
-        for line in reader.lines() {
-            let line = line?;
-            if line.starts_with("  ") {
-                indent = true;
-                print!("{}", line.trim_start());
+        let raw = std::fs::read_to_string(output)?;
+        let raw = raw.strip_prefix('\u{FEFF}').unwrap_or(&raw);
+        const INDENT: &str = "  ";
+        let mut indents = String::new();
+        let mut log = String::new();
+        for line in raw.lines() {
+            if let Some(s) = line.strip_prefix(INDENT) {
+                indents.push_str(s);
             } else {
-                if indent {
-                    println!("\n")
-                };
-                indent = false;
-                println!("{}", line.trim_start_matches('\u{FEFF}'))
+                if !indents.is_empty() {
+                    println!("{indents}");
+                    writeln!(log, "{indents}")?;
+                    indents.clear();
+                }
+                println!("\x1b[36m{line}\x1b[0m");
+                writeln!(log, "{line}")?;
             }
         }
 
-        Ok(status)
+        Ok((status, log))
     }
 }
 
 impl crate::msbuild::Execute for Bds {
-    fn execute(
+    fn build(
         &self,
         platform: &Option<Platform>,
         options: &crate::msbuild::Options,
-    ) -> crate::Result<ExitStatus> {
+    ) -> crate::Result<(ExitStatus, String)> {
         let file = crate::msbuild::FileInfo::from(&options.file);
         let temps = crate::msbuild::patch_project_file(&file, platform, options)?;
         let input: &Path = match &temps {

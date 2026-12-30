@@ -1,6 +1,12 @@
 use crate::{Architecture, Platform};
-use std::process::{Command, ExitStatus};
-use std::{collections::BTreeMap, fmt::Display, os::windows::process::CommandExt, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    fmt::Display,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Command, ExitStatus},
+};
+use tempfile::NamedTempFile;
 use unicase::Ascii;
 
 mod patcher;
@@ -53,6 +59,10 @@ pub struct Options {
     /// Only files changed since the last build, and files that depend on them, are compiled.
     #[arg(long)]
     pub make: bool,
+
+    /// Run the application after a successful build
+    #[arg(long)]
+    pub run: bool,
 
     /// Specify the configuration name (e.g., Debug or Release).
     ///
@@ -143,8 +153,42 @@ impl Display for VersionInfo {
     }
 }
 
+pub fn parse_exe_path(build_log: &str, base_dir: Option<&Path>) -> Option<PathBuf> {
+    let cmd = build_log.lines().rev().find(|l| l.contains(" -TX.exe "))?;
+    let args = winsplit::split(cmd);
+
+    let output_dir = args
+        .iter()
+        .find_map(|s| s.strip_prefix("-E"))
+        .unwrap_or_default();
+
+    let file_name = Path::new(args.last()?).with_extension("exe");
+
+    let path = match base_dir {
+        Some(dir) => dir.join(output_dir).join(file_name),
+        None => Path::new(output_dir).join(file_name),
+    };
+
+    Some(path)
+}
+
 pub trait Execute {
-    fn execute(&self, platform: &Option<Platform>, options: &Options) -> crate::Result<ExitStatus>;
+    fn build(
+        &self,
+        platform: &Option<Platform>,
+        options: &Options,
+    ) -> crate::Result<(ExitStatus, String)>;
+
+    fn execute(&self, platform: &Option<Platform>, options: &Options) -> crate::Result<ExitStatus> {
+        let (status, log) = self.build(platform, options)?;
+        if status.success()
+            && options.run
+            && let Some(exe) = parse_exe_path(&log, options.file.parent())
+        {
+            return Ok(Command::new(exe).status()?);
+        }
+        Ok(status)
+    }
 }
 
 pub struct MsBuild {
@@ -158,10 +202,19 @@ impl MsBuild {
 }
 
 impl Execute for MsBuild {
-    fn execute(&self, platform: &Option<Platform>, options: &Options) -> crate::Result<ExitStatus> {
+    fn build(
+        &self,
+        platform: &Option<Platform>,
+        options: &Options,
+    ) -> crate::Result<(ExitStatus, String)> {
+        let log = NamedTempFile::new()?.into_temp_path();
         let mut args = vec![
             format!("\"{}\"", options.file.display()),
             format!("/t:{}", if options.make { "Make" } else { "Build" }),
+            format!(
+                r#"/fileLoggerParameters:LogFile="{}";Verbosity=normal;Encoding=UTF-8"#,
+                log.display()
+            ),
         ];
         if let Some(config) = &options.config {
             args.push(format!("/p:{CONFIG}={config}"));
@@ -193,6 +246,6 @@ impl Execute for MsBuild {
             .raw_arg(format!("\" {cmd_arg} \""))
             .status()?;
 
-        Ok(status)
+        Ok((status, std::fs::read_to_string(log)?))
     }
 }

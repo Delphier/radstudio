@@ -17,6 +17,8 @@ pub enum Error {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
+    Fmt(#[from] std::fmt::Error),
+    #[error(transparent)]
     XmlParse(#[from] xmltree::ParseError),
     #[error(transparent)]
     XmlWrite(#[from] xmltree::Error),
