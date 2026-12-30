@@ -11,6 +11,7 @@ use radstudio::{
     msbuild::{self, Execute},
 };
 use std::{
+    path::PathBuf,
     process::ExitStatus,
     sync::{LazyLock, OnceLock},
 };
@@ -145,6 +146,7 @@ fn main() -> anyhow::Result<()> {
             Some(p) => println!("{}", p.display()),
             None => eprintln!("{} not found", command_line_tool.file_name()),
         },
+        Some(Cmd::Workspace { dir }) => print_workspace(dir, app.global.json)?,
         Some(Cmd::Self_ { subcmd }) => self_::execute(subcmd)?,
         None => info::print(Some(app.installation()), app.global.json)?,
     };
@@ -274,6 +276,13 @@ enum Cmd {
         /// Specify the command-line tool name
         #[arg(ignore_case = true)]
         command_line_tool: CommandLineTool,
+    },
+
+    /// Print workspace information
+    Workspace {
+        /// Specify workspace directory
+        #[arg(short, long)]
+        dir: Option<PathBuf>,
     },
 
     /// Manage this tool itself
@@ -467,4 +476,24 @@ fn err_ide_not_installed(arch: &Architecture) -> String {
 
 fn err_clt_not_found(clt: &CommandLineTool) -> String {
     format!("{} not found", clt.file_name())
+}
+
+fn print_workspace(dir: &Option<PathBuf>, json: bool) -> radstudio::Result<()> {
+    let workspace = radstudio_workspace::Workspace::new(dir.to_owned())?;
+    let project = workspace.project()?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&project)?);
+    } else {
+        print_path("Project File", &project.project_file);
+        print_path("Project DelphiLSP File", &project.project_delphilsp_file);
+    }
+    Ok(())
+}
+
+fn print_path(title: &str, value: &Option<PathBuf>) {
+    print!("{title}: ");
+    match value {
+        Some(p) => println!("{}", p.display()),
+        None => println!("<Not Found>"),
+    }
 }

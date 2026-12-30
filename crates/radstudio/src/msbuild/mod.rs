@@ -15,7 +15,7 @@ pub use patcher::*;
 mod generator;
 pub use generator::*;
 
-mod consts {
+pub mod consts {
     pub const EXT_GROUPPROJ: &str = "groupproj";
     pub const EXT_DPROJ: &str = "dproj";
     pub const EXT_CBPROJ: &str = "cbproj";

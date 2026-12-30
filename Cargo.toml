@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/radstudio", "crates/radstudio-cli", "crates/radstudio-macros"]
+members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
@@ -7,7 +7,10 @@ edition = "2024"
 repository = "https://github.com/Delphier/radstudio"
 
 [workspace.dependencies]
+radstudio = { version = "1.2.1", path = "crates/radstudio" }
+radstudio-workspace = { version = "0.1.0", path = "crates/radstudio-workspace" }
 clap = { version = "4.6.6", features = ["derive"] }
 envz = "0.4.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+serde_json_lenient = "0.2.4"

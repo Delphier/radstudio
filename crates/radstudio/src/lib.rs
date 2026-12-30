@@ -19,6 +19,10 @@ pub enum Error {
     #[error(transparent)]
     Fmt(#[from] std::fmt::Error),
     #[error(transparent)]
+    SerdeJson(#[from] serde_json::Error),
+    #[error(transparent)]
+    SerdeJsonLenient(#[from] serde_json_lenient::Error),
+    #[error(transparent)]
     XmlParse(#[from] xmltree::ParseError),
     #[error(transparent)]
     XmlWrite(#[from] xmltree::Error),
