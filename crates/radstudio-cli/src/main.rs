@@ -10,6 +10,8 @@ use radstudio::{
     Architecture, Architectures, CommandLineTool, Installation, Installations, Platform, Platforms,
     msbuild::{self, Execute},
 };
+use radstudio_workspace::{Editor, Workspace};
+use serde_json::json;
 use std::{
     path::PathBuf,
     process::ExitStatus,
@@ -146,7 +148,7 @@ fn main() -> anyhow::Result<()> {
             Some(p) => println!("{}", p.display()),
             None => eprintln!("{} not found", command_line_tool.file_name()),
         },
-        Some(Cmd::Workspace { dir }) => print_workspace(dir, app.global.json)?,
+        Some(Cmd::Workspace { dir }) => print_workspace(dir, &app.global.editor, app.global.json)?,
         Some(Cmd::Self_ { subcmd }) => self_::execute(subcmd)?,
         None => info::print(Some(app.installation()), app.global.json)?,
     };
@@ -346,6 +348,10 @@ struct GlobalOptions {
     /// No splash screen or no logo
     #[arg(long, aliases = ["nosplash", "no-logo", "nologo", "ns"], global = true)]
     no_splash: bool,
+
+    /// Specify which editor's workspace settings to use
+    #[arg(long, ignore_case = true, global = true)]
+    editor: Option<Editor>,
 }
 
 impl App {
@@ -478,14 +484,22 @@ fn err_clt_not_found(clt: &CommandLineTool) -> String {
     format!("{} not found", clt.file_name())
 }
 
-fn print_workspace(dir: &Option<PathBuf>, json: bool) -> radstudio::Result<()> {
-    let workspace = radstudio_workspace::Workspace::new(dir.to_owned())?;
+fn print_workspace(
+    dir: &Option<PathBuf>,
+    editor: &Option<Editor>,
+    json: bool,
+) -> radstudio::Result<()> {
+    let workspace = Workspace::new(dir.to_owned(), editor.to_owned())?;
+    let delphi_version = workspace.delphi_version()?;
     let project = workspace.project()?;
     if json {
-        println!("{}", serde_json::to_string_pretty(&project)?);
+        let mut value = serde_json::to_value(project)?;
+        value["delphi_version"] = json!(delphi_version);
+        println!("{}", serde_json::to_string_pretty(&value)?);
     } else {
-        print_path("Project File", &project.project_file);
+        println!(r#"Delphi Version: "{delphi_version}""#,);
         print_path("Project DelphiLSP File", &project.project_delphilsp_file);
+        print_path("Project File", &project.project_file);
     }
     Ok(())
 }
@@ -494,6 +508,6 @@ fn print_path(title: &str, value: &Option<PathBuf>) {
     print!("{title}: ");
     match value {
         Some(p) => println!("{}", p.display()),
-        None => println!("<Not Found>"),
+        None => println!("<None>"),
     }
 }

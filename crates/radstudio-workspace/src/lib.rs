@@ -7,13 +7,15 @@ const EXT_DELPHILSP_JSON: &str = "delphilsp.json";
 
 #[derive(Serialize)]
 pub struct Project {
-    pub project_file: Option<PathBuf>,
     pub project_delphilsp_file: Option<PathBuf>,
+    pub project_file: Option<PathBuf>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LspSettings {
+    #[serde(default)]
+    delphi_version: String,
     #[serde(default)]
     settings_file: String,
 }
@@ -27,6 +29,11 @@ impl LspSettings {
     }
 }
 
+#[derive(Debug, Clone, clap::ValueEnum)]
+pub enum Editor {
+    Zed,
+}
+
 fn read_json_file(path: &Path) -> radstudio::Result<serde_json::Value> {
     if !path.is_file() {
         return Ok(json!({}));
@@ -38,22 +45,22 @@ fn read_json_file(path: &Path) -> radstudio::Result<serde_json::Value> {
 
 pub struct Workspace {
     dir: PathBuf,
+    editor: Option<Editor>,
 }
 
 impl Workspace {
-    pub fn new(dir: Option<PathBuf>) -> std::io::Result<Self> {
-        let dir = match dir {
-            Some(p) => p,
-            None => std::env::current_dir()?,
-        };
-        Ok(Self { dir })
+    pub fn new(dir: Option<PathBuf>, editor: Option<Editor>) -> radstudio::Result<Self> {
+        let dir = dir.map_or_else(std::env::current_dir, Ok)?;
+        Ok(Self { dir, editor })
     }
 
     fn lsp_settings(&self) -> radstudio::Result<LspSettings> {
-        let path_user = dirs::data_dir()
-            .unwrap_or_default()
-            .join("Zed/settings.json");
-        let path_workspace = self.dir.join(".zed/settings.json");
+        let (file_user, file_workspace) = match self.editor {
+            Some(Editor::Zed) => ("Zed/settings.json", ".zed/settings.json"),
+            None => return Ok(Default::default()),
+        };
+        let path_user = dirs::data_dir().unwrap_or_default().join(file_user);
+        let path_workspace = self.dir.join(file_workspace);
 
         const POINTER: &str = "/lsp/delphilsp/settings";
         let mut settings_user = read_json_file(&path_user)?;
@@ -71,6 +78,10 @@ impl Workspace {
 
         let settings: LspSettings = serde_json::from_value(settings)?;
         Ok(settings)
+    }
+
+    pub fn delphi_version(&self) -> radstudio::Result<String> {
+        Ok(self.lsp_settings()?.delphi_version)
     }
 
     fn find_project(&self, ext: &str) -> std::io::Result<Option<PathBuf>> {
