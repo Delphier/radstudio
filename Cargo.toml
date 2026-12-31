@@ -7,8 +7,8 @@ edition = "2024"
 repository = "https://github.com/Delphier/radstudio"
 
 [workspace.dependencies]
-radstudio = { version = "1.3.0", path = "crates/radstudio" }
-radstudio-workspace = { version = "0.1.0", path = "crates/radstudio-workspace" }
+radstudio = { version = "1.3.2", path = "crates/radstudio" }
+radstudio-workspace = { version = "0.3.0", path = "crates/radstudio-workspace" }
 clap = { version = "4.6.6", features = ["derive"] }
 envz = "0.4.1"
 serde = { version = "1.0.229", features = ["derive"] }
