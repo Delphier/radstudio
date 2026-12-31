@@ -52,7 +52,7 @@ use consts::*;
 #[derive(Debug, Clone, clap::Args)]
 pub struct Options {
     /// Specify project file
-    pub file: PathBuf,
+    pub file: Option<PathBuf>,
 
     /// Compile the project using an incremental build (Make) rather than a full rebuild.
     ///
@@ -183,7 +183,7 @@ pub trait Execute {
         let (status, log) = self.build(platform, options)?;
         if status.success()
             && options.run
-            && let Some(exe) = parse_exe_path(&log, options.file.parent())
+            && let Some(exe) = parse_exe_path(&log, options.file.as_deref().and_then(Path::parent))
         {
             return Ok(Command::new(exe).status()?);
         }
@@ -209,13 +209,15 @@ impl Execute for MsBuild {
     ) -> crate::Result<(ExitStatus, String)> {
         let log = NamedTempFile::new()?.into_temp_path();
         let mut args = vec![
-            format!("\"{}\"", options.file.display()),
             format!("/t:{}", if options.make { "Make" } else { "Build" }),
             format!(
                 r#"/fileLoggerParameters:LogFile="{}";Verbosity=normal;Encoding=UTF-8"#,
                 log.display()
             ),
         ];
+        if let Some(file) = &options.file {
+            args.push(format!("\"{}\"", file.display()));
+        }
         if let Some(config) = &options.config {
             args.push(format!("/p:{CONFIG}={config}"));
         }

@@ -4,14 +4,13 @@ mod package;
 mod paths;
 mod self_;
 
-use anyhow::{Context, bail};
+use anyhow::{Context, anyhow, bail};
 use clap::{Parser, Subcommand};
 use radstudio::{
     Architecture, Architectures, CommandLineTool, Installation, Installations, Platform, Platforms,
     msbuild::{self, Execute},
 };
 use radstudio_workspace::{Editor, Workspace};
-use serde_json::json;
 use std::{
     path::PathBuf,
     process::ExitStatus,
@@ -280,7 +279,7 @@ enum Cmd {
         command_line_tool: CommandLineTool,
     },
 
-    /// Print workspace information
+    /// Print workspace settings
     Workspace {
         /// Specify workspace directory
         #[arg(short, long)]
@@ -420,14 +419,36 @@ impl App {
         let mut options = options.clone();
         options.no_logo = self.global.no_splash;
 
+        let no_file = options.file.is_none();
+        let no_version = self.name.is_none();
+
+        let mut workspace_version = String::new();
+        if no_file || (no_version && self.global.editor.is_some()) {
+            let workspace = Workspace::new(None, self.global.editor.clone())?;
+            if no_file {
+                let settings = workspace.settings()?;
+                options.file = settings.project_file;
+                if no_version {
+                    workspace_version = settings.delphi_version;
+                }
+            } else {
+                workspace_version = workspace.delphi_version()?;
+            }
+        }
+
+        let installation = if workspace_version.is_empty() {
+            self.installation()
+        } else {
+            parse_name(&workspace_version)
+                .map_err(|e| anyhow!("Invalid version '{workspace_version}': {e}"))?
+        };
+
         let exe: &dyn Execute = if is_msbuild {
-            &self
-                .installation()
+            &installation
                 .msbuild(&self.global.architecture)
                 .context("MSBuild.exe not found")?
         } else {
-            if !self
-                .installation()
+            if !installation
                 .product_info()
                 .supports_command_line_compilation()
             {
@@ -465,7 +486,7 @@ impl App {
             None => &options.file,
         };
         self.bds()?
-            .build(input, options.make, self.global.no_splash)?;
+            .build(Some(input), options.make, self.global.no_splash)?;
         Ok(())
     }
 }
@@ -490,16 +511,13 @@ fn print_workspace(
     json: bool,
 ) -> radstudio::Result<()> {
     let workspace = Workspace::new(dir.to_owned(), editor.to_owned())?;
-    let delphi_version = workspace.delphi_version()?;
-    let project = workspace.project()?;
+    let settings = workspace.settings()?;
     if json {
-        let mut value = serde_json::to_value(project)?;
-        value["delphi_version"] = json!(delphi_version);
-        println!("{}", serde_json::to_string_pretty(&value)?);
+        println!("{}", serde_json::to_string_pretty(&settings)?);
     } else {
-        println!(r#"Delphi Version: "{delphi_version}""#,);
-        print_path("Project DelphiLSP File", &project.project_delphilsp_file);
-        print_path("Project File", &project.project_file);
+        println!(r#"Delphi Version: "{}""#, settings.delphi_version);
+        print_path("Project DelphiLSP File", &settings.project_delphilsp_file);
+        print_path("Project File", &settings.project_file);
     }
     Ok(())
 }

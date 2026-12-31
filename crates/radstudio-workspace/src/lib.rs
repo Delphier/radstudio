@@ -6,7 +6,8 @@ use radstudio::msbuild::consts::EXT_DPROJ;
 const EXT_DELPHILSP_JSON: &str = "delphilsp.json";
 
 #[derive(Serialize)]
-pub struct Project {
+pub struct Settings {
+    pub delphi_version: String,
     pub project_delphilsp_file: Option<PathBuf>,
     pub project_file: Option<PathBuf>,
 }
@@ -80,10 +81,6 @@ impl Workspace {
         Ok(settings)
     }
 
-    pub fn delphi_version(&self) -> radstudio::Result<String> {
-        Ok(self.lsp_settings()?.delphi_version)
-    }
-
     fn find_project(&self, ext: &str) -> std::io::Result<Option<PathBuf>> {
         if let Some(dir_name) = self.dir.file_name() {
             let mut path = self.dir.join(dir_name);
@@ -106,8 +103,13 @@ impl Workspace {
         Ok(first)
     }
 
-    pub fn project(&self) -> radstudio::Result<Project> {
-        let settings_file = self.lsp_settings()?.settings_file();
+    pub fn delphi_version(&self) -> radstudio::Result<String> {
+        Ok(self.lsp_settings()?.delphi_version)
+    }
+
+    pub fn settings(&self) -> radstudio::Result<Settings> {
+        let lsp_settings = self.lsp_settings()?;
+        let settings_file = lsp_settings.settings_file();
         let project_delphilsp_file = if settings_file.is_empty() {
             self.find_project(EXT_DELPHILSP_JSON)?
         } else {
@@ -119,9 +121,10 @@ impl Workspace {
             None => self.find_project(EXT_DPROJ)?,
         };
 
-        Ok(Project {
-            project_file,
+        Ok(Settings {
+            delphi_version: lsp_settings.delphi_version,
             project_delphilsp_file,
+            project_file,
         })
     }
 }

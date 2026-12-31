@@ -18,18 +18,23 @@ impl Bds {
 
     pub fn build(
         &self,
-        file: impl AsRef<Path>,
+        file: Option<&Path>,
         make: bool,
         no_splash: bool,
     ) -> crate::Result<(ExitStatus, String)> {
-        let output = NamedTempFile::new()?.into_temp_path();
         let mut cmd = Command::new(&self.path);
-        cmd.arg(file.as_ref())
-            .arg(if make { "-m" } else { "-b" })
+
+        if let Some(file) = file {
+            cmd.arg(file);
+        }
+
+        let output = NamedTempFile::new()?.into_temp_path();
+        cmd.arg(if make { "-m" } else { "-b" })
             .raw_arg(format!(r#"-o"{}""#, output.display()));
+
         if no_splash {
             cmd.arg("-ns");
-        };
+        }
 
         println!("Starting bds.exe and building...");
         let status = cmd.status()?;
@@ -63,12 +68,15 @@ impl crate::msbuild::Execute for Bds {
         platform: &Option<Platform>,
         options: &crate::msbuild::Options,
     ) -> crate::Result<(ExitStatus, String)> {
-        let file = crate::msbuild::FileInfo::from(&options.file);
-        let temps = crate::msbuild::patch_project_file(&file, platform, options)?;
-        let input: &Path = match &temps {
-            Some(temps) => &temps[0],
-            None => &options.file,
+        let file = options.file.as_deref();
+        let temps = match file {
+            Some(f) => {
+                let info = crate::msbuild::FileInfo::from(f);
+                crate::msbuild::patch_project_file(&info, platform, options)?
+            }
+            None => None,
         };
-        self.build(input, options.make, options.no_logo)
+        let target = temps.as_ref().map(|t| t[0].as_ref()).or(file);
+        self.build(target, options.make, options.no_logo)
     }
 }
